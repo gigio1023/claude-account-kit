@@ -144,7 +144,8 @@ pub(super) fn read_tail(path: &Path, budget: &mut ReadBudget) -> io::Result<Vec<
     Ok(tail)
 }
 
-fn open_regular(path: &Path, limit: u64) -> io::Result<(File, Metadata)> {
+/// Open a regular file of at most `limit` bytes without following a leaf symlink.
+pub(super) fn open_regular(path: &Path, limit: u64) -> io::Result<(File, Metadata)> {
     let before = fs::symlink_metadata(path)?;
     if !before.file_type().is_file() {
         return Err(invalid("not a regular file"));
