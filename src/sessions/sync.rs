@@ -57,6 +57,8 @@ pub(super) fn full_run(paths: &SessionPaths, kind: RunKind) -> Result<Option<Run
     };
     let mut ledger = ledger::load(&paths.ledger(), &paths.legacy_ledger)?;
     ledger::persist_import(&mut ledger, &paths.ledger(), &paths.state_dir)?;
+    // Compaction only reclaims space, so a failure leaves the run going.
+    let compaction = ledger::compact_if_due(&ledger, &paths.ledger(), &paths.state_dir);
 
     let mut skips = Skips::default();
     let discovery = discover(paths, &mut skips)?;
@@ -68,6 +70,12 @@ pub(super) fn full_run(paths: &SessionPaths, kind: RunKind) -> Result<Option<Run
     let outcomes = publish(paths, &mut ledger, &plan);
 
     let mut report = summarize(&plan, &skips, warnings, &outcomes, started);
+    match compaction {
+        Ok(compaction) => report.ledger_compaction = compaction,
+        Err(_) => report
+            .warnings
+            .push("the ledger could not be compacted; the next run tries again".to_string()),
+    }
     report.background = kind == RunKind::Write { background: true };
     state::write_json(&paths.last_run(), &report)?;
     if report.status == RunStatus::Ok {
@@ -280,6 +288,7 @@ fn summarize(
         skipped: skips.to_map(),
         publication,
         warnings,
+        ledger_compaction: None,
         refresh_needed: applied.total() > 0,
         elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
     }

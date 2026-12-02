@@ -4,6 +4,7 @@
 //! message ever goes into it, so the file can sit in the state directory and
 //! be shown in `status` without exposing a conversation.
 
+use super::ledger::Compaction;
 use super::plan::PlanCounts;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -74,6 +75,9 @@ pub(super) struct RunReport {
     /// Outcome name to count for each attempted write.
     pub(super) publication: BTreeMap<String, u64>,
     pub(super) warnings: Vec<String>,
+    /// Set when this run rewrote the ledger to the latest record per path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) ledger_compaction: Option<Compaction>,
     /// Desktop reads a partition again only on an account switch or a restart.
     pub(super) refresh_needed: bool,
     pub(super) elapsed_ms: u64,
